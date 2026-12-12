@@ -3697,12 +3697,25 @@ CONVERT_POST	MACRO
 
 *******************************************************************************
 
+* With USE_MOVEP (the 68000 build) each loop gathers four Paula bytes
+* without shifts: movep.l reads the high bytes of four consecutive 16-bit
+* samples; for wider strides movep.w puts one byte into bits 15-8 and
+* move.b fills bits 7-0. The 14-bit low bytes are shifted right by two in
+* one step: (x & $fcfcfcfc) >> 2 equals lsr.b #2 on each byte. The output
+* is byte-identical to the shifting loops. The 68060 traps movep, and the
+* 68020 and up shift cheaply, so the 68020 build keeps the original loops.
+
 SoftInt_8bitM:
 
 	CONVERT_PRE
 
 	move.l	d2,a0				;get buffer ptr
 .loop
+ IFD USE_MOVEP
+	movep.l	0(a1),d1
+	move.l	d1,(a0)+
+	lea	8(a1),a1
+ ELSE
 	move.b	(a1),d1
 	lsl.l	#8,d1
 	move.b	2(a1),d1
@@ -3712,6 +3725,7 @@ SoftInt_8bitM:
 	move.b	6(a1),d1
 	move.l	d1,(a0)+
 	addq.w	#8,a1
+ ENDC
 	dbf	d0,.loop
 	move.l	a0,d2				;save buffer ptr
 
@@ -3730,6 +3744,15 @@ SoftInt_8bitMH:
 
 	move.l	d2,a0				;get buffer ptr
 .loop
+ IFD USE_MOVEP
+	movep.w	0(a1),d1
+	move.b	4(a1),d1
+	swap	d1
+	movep.w	8(a1),d1
+	move.b	12(a1),d1
+	move.l	d1,(a0)+
+	lea	16(a1),a1
+ ELSE
 	move.b	(a1),d1
 	lsl.l	#8,d1
 	move.b	4(a1),d1
@@ -3739,6 +3762,7 @@ SoftInt_8bitMH:
 	move.b	12(a1),d1
 	move.l	d1,(a0)+
 	add.w	#16,a1
+ ENDC
 	dbf	d0,.loop
 	move.l	a0,d2				;save buffer ptr
 
@@ -3758,6 +3782,26 @@ SoftInt_8bitS:
 	move.l	d2,a0				;get buffer ptr
 	move.l	d3,a3				;get buffer ptr
 .loop
+ IFD USE_MOVEP
+
+; Left
+	movep.w	0(a1),d1
+	move.b	4(a1),d1
+	swap	d1
+	movep.w	8(a1),d1
+	move.b	12(a1),d1
+	move.l	d1,(a3)+
+
+; Right
+	movep.w	2(a1),d1
+	move.b	6(a1),d1
+	swap	d1
+	movep.w	10(a1),d1
+	move.b	14(a1),d1
+	move.l	d1,(a0)+
+
+	lea	16(a1),a1
+ ELSE
 
 ; Left
 	move.b	(a1),d1
@@ -3780,6 +3824,7 @@ SoftInt_8bitS:
 	move.l	d1,(a0)+
 
 	add.w	#16,a1
+ ENDC
 	dbf	d0,.loop
 	move.l	a0,d2				;save buffer ptr
 	move.l	a3,d3				;save buffer ptr
@@ -3800,6 +3845,26 @@ SoftInt_8bitSH:
 	move.l	d2,a0				;get buffer ptr
 	move.l	d3,a3				;get buffer ptr
 .loop
+ IFD USE_MOVEP
+
+; Left
+	movep.w	0(a1),d1
+	move.b	8(a1),d1
+	swap	d1
+	movep.w	16(a1),d1
+	move.b	24(a1),d1
+	move.l	d1,(a3)+
+
+; Right
+	movep.w	4(a1),d1
+	move.b	12(a1),d1
+	swap	d1
+	movep.w	20(a1),d1
+	move.b	28(a1),d1
+	move.l	d1,(a0)+
+
+	lea	32(a1),a1
+ ELSE
 
 ; Left
 	move.b	(a1),d1
@@ -3822,6 +3887,7 @@ SoftInt_8bitSH:
 	move.l	d1,(a0)+
 
 	add.w	#32,a1
+ ENDC
 	dbf	d0,.loop
 	move.l	a0,d2				;save buffer ptr
 	move.l	a3,d3				;save buffer ptr
@@ -3842,6 +3908,20 @@ SoftInt_14bitM:
 	move.l	d2,a0				;get buffer ptr
 	move.l	d5,a5				;get buffer ptr
 .loop
+ IFD USE_MOVEP
+
+; High
+	movep.l	0(a1),d1
+	move.l	d1,(a0)+
+
+; Low
+	movep.l	1(a1),d1
+	and.l	#$fcfcfcfc,d1
+	lsr.l	#2,d1
+	move.l	d1,(a5)+
+
+	lea	8(a1),a1
+ ELSE
 
 ; High
 	move.b	(a1),d1
@@ -3868,6 +3948,7 @@ SoftInt_14bitM:
 	move.l	d1,(a5)+
 
 	addq.w	#8,a1
+ ENDC
 	dbf	d0,.loop
 	move.l	a0,d2				;save buffer ptr
 	move.l	a5,d5				;save buffer ptr
@@ -3891,6 +3972,28 @@ SoftInt_14bitMH:
 	move.l	d2,a0				;get buffer ptr
 	move.l	d5,a5				;get buffer ptr
 .loop
+ IFD USE_MOVEP
+
+; High
+	movep.w	0(a1),d1
+	move.b	4(a1),d1
+	swap	d1
+	movep.w	8(a1),d1
+	move.b	12(a1),d1
+	move.l	d1,(a0)+
+
+; Low
+	movep.w	1(a1),d1
+	move.b	5(a1),d1
+	swap	d1
+	movep.w	9(a1),d1
+	move.b	13(a1),d1
+	and.l	#$fcfcfcfc,d1
+	lsr.l	#2,d1
+	move.l	d1,(a5)+
+
+	lea	16(a1),a1
+ ELSE
 
 ; High
 	move.b	(a1),d1
@@ -3917,6 +4020,7 @@ SoftInt_14bitMH:
 	move.l	d1,(a5)+
 
 	add.w	#16,a1
+ ENDC
 	dbf	d0,.loop
 	move.l	a0,d2				;save buffer ptr
 	move.l	a5,d5				;save buffer ptr
@@ -4103,6 +4207,46 @@ SoftInt_14bitS:
 	move.l	d4,a4				;get buffer ptr
 	move.l	d5,a5				;get buffer ptr
 .loop
+ IFD USE_MOVEP
+
+; Left High
+	movep.w	0(a1),d1
+	move.b	4(a1),d1
+	swap	d1
+	movep.w	8(a1),d1
+	move.b	12(a1),d1
+	move.l	d1,(a3)+
+
+; Left Low
+	movep.w	1(a1),d1
+	move.b	5(a1),d1
+	swap	d1
+	movep.w	9(a1),d1
+	move.b	13(a1),d1
+	and.l	#$fcfcfcfc,d1
+	lsr.l	#2,d1
+	move.l	d1,(a4)+
+
+; Right High
+	movep.w	2(a1),d1
+	move.b	6(a1),d1
+	swap	d1
+	movep.w	10(a1),d1
+	move.b	14(a1),d1
+	move.l	d1,(a0)+
+
+; Right Low
+	movep.w	3(a1),d1
+	move.b	7(a1),d1
+	swap	d1
+	movep.w	11(a1),d1
+	move.b	15(a1),d1
+	and.l	#$fcfcfcfc,d1
+	lsr.l	#2,d1
+	move.l	d1,(a5)+
+
+	lea	16(a1),a1
+ ELSE
 
 ; Left High
 	move.b	(a1),d1
@@ -4153,6 +4297,7 @@ SoftInt_14bitS:
 	move.l	d1,(a5)+
 
 	add.w	#16,a1
+ ENDC
 	dbf	d0,.loop
 	move.l	a0,d2				;save buffer ptr
 	move.l	a3,d3				;save buffer ptr
@@ -4179,6 +4324,46 @@ SoftInt_14bitSH:
 	move.l	d4,a4				;get buffer ptr
 	move.l	d5,a5				;get buffer ptr
 .loop
+ IFD USE_MOVEP
+
+; Left High
+	movep.w	0(a1),d1
+	move.b	8(a1),d1
+	swap	d1
+	movep.w	16(a1),d1
+	move.b	24(a1),d1
+	move.l	d1,(a3)+
+
+; Left Low
+	movep.w	1(a1),d1
+	move.b	9(a1),d1
+	swap	d1
+	movep.w	17(a1),d1
+	move.b	25(a1),d1
+	and.l	#$fcfcfcfc,d1
+	lsr.l	#2,d1
+	move.l	d1,(a4)+
+
+; Right High
+	movep.w	4(a1),d1
+	move.b	12(a1),d1
+	swap	d1
+	movep.w	20(a1),d1
+	move.b	28(a1),d1
+	move.l	d1,(a0)+
+
+; Right Low
+	movep.w	5(a1),d1
+	move.b	13(a1),d1
+	swap	d1
+	movep.w	21(a1),d1
+	move.b	29(a1),d1
+	and.l	#$fcfcfcfc,d1
+	lsr.l	#2,d1
+	move.l	d1,(a5)+
+
+	lea	32(a1),a1
+ ELSE
 
 ; Left High
 	move.b	(a1),d1
@@ -4229,6 +4414,7 @@ SoftInt_14bitSH:
 	move.l	d1,(a5)+
 
 	add.w	#32,a1
+ ENDC
 	dbf	d0,.loop
 	move.l	a0,d2				;save buffer ptr
 	move.l	a3,d3				;save buffer ptr
