@@ -1,0 +1,38 @@
+* Two extra Paula modes for the conversion test: HiFi 14-bit mono and
+* stereo without the calibration table, which reach SoftInt_14bitMH and
+* SoftInt_14bitSH. No shipped mode selects those routines.
+	include	devices/ahi.i
+	include	libraries/ahi_sub.i
+TRUE		EQU	1
+FALSE		EQU	0
+AHIDB_Paula14Bit	EQU	AHIDB_UserBase+0
+AHIDB_PaulaTable	EQU	AHIDB_UserBase+1
+	dc.l	ID_FORM
+	dc.l	E-S
+S:
+	dc.l	ID_AHIM
+	dc.l	ID_AUDN
+	dc.l	.e-.s
+.s	dc.b	"paula",0
+.e	CNOP	0,2
+
+TESTMODE MACRO	; id, stereo, name
+	dc.l	ID_AUDM
+	dc.l	.e\@-.s\@
+.s\@	dc.l	AHIDB_AudioID,\1
+	dc.l	AHIDB_Paula14Bit,TRUE
+	dc.l	AHIDB_PaulaTable,FALSE
+	dc.l	AHIDB_Volume,TRUE
+	dc.l	AHIDB_Panning,\2
+	dc.l	AHIDB_Stereo,\2
+	dc.l	AHIDB_HiFi,TRUE
+	dc.l	AHIDB_MultTable,FALSE
+	dc.l	AHIDB_Name,.n\@-.s\@
+	dc.l	TAG_DONE
+.n\@	dc.b	\3,0
+.e\@	CNOP	0,2
+	ENDM
+
+	TESTMODE $00020020,FALSE,"Paula:Test HiFi 14 bit mono"
+	TESTMODE $00020021,TRUE,"Paula:Test HiFi 14 bit stereo"
+E:

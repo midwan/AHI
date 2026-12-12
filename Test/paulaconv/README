@@ -1,0 +1,62 @@
+paulaconv: what paula.audio writes to chip RAM
+==============================================
+
+Checks the Paula driver's conversion from the mix buffer to the 8-bit
+Paula buffers, and times it, with the real ahi.device and the real
+paula.audio on an emulated 68000.
+
+How it works
+------------
+paulaconv opens ahi.device in a given Paula mode and replaces three
+fields of the audio control structure before playback starts:
+
+- the mixer hook fills each mix buffer from a fixed pseudo-random byte
+  stream, so every byte value reaches the conversion;
+- PreTimer records the chip buffer pointers and the leftover count the
+  driver's conversion starts from. Interrupts stay off from PreTimer to
+  the first mixer call of the pass, because an audio interrupt in between
+  flips the double buffer when the driver runs late;
+- PostTimer copies the bytes the conversion wrote.
+
+The mix stream and every chip stream go to a file. check_conv.py
+recomputes the Paula streams from the mix stream (high byte of each
+sample; for 14-bit modes also the next byte shifted right by two) and
+requires an exact match. routines.py names the routine each run executed,
+from the driver's assembler listing. The EClock time from PreTimer to
+PostTimer, less the time inside the mixer hook, is the driver's own cost
+per pass.
+
+run.sh builds paula.audio with and without USE_MOVEP, boots each in
+WinUAE on a cycle-exact 68000 (ECS, 2 MB chip RAM), runs ten modes and
+checks the captures, including that both builds give identical output.
+
+    run.sh WORKDIR ahiusr_4.18.lha KICKSTART_ROM [WINUAE]
+
+Tested with Kickstart 2.05 (37.300, A600HD) and WinUAE 6.1.0 for Linux.
+Needs vasmm68k_mot, vlink, m68k-amigaos-gcc with libnix, and lha on PATH,
+and iffparse.library (V37 or later) in WORKDIR/Libs. The drives have no
+C: directory: envassign assigns ENV: to RAM: so that ahi.device starts.
+
+Modes
+-----
+  0x20009  SoftInt_8bitS       0x20003  SoftInt_14bitS
+  0x2000B  SoftInt_8bitM       0x20005  SoftInt_14bitM
+  0x20010  SoftInt_8bitSH      0x20021  SoftInt_14bitSH  (TESTPAULA)
+  0x20012  SoftInt_8bitMH      0x20020  SoftInt_14bitMH  (TESTPAULA)
+  0x2000E  SoftInt_14CbitSH    0x2000F  SoftInt_14CbitMH
+
+No shipped mode reaches SoftInt_14bitMH or SoftInt_14bitSH: every HiFi
+14-bit mode carries the calibration table. testmodes.a builds TESTPAULA,
+which adds two such modes without the table.
+
+The calibrated routines (0x2000E, 0x2000F) have no reference here; only
+the comparison between the two builds covers them.
+
+Known limits
+------------
+- ahi.device 4.18 for the 68000 has no 32-bit mixer: in HiFi modes it
+  hands paula.audio a 16-bit buffer while the driver converts 32-bit
+  frames. paulaconv gives the driver the 32-bit buffer its HiFi routines
+  expect, so those runs test the conversion, not that mismatch.
+- The installed 4.18 PAULA mode file differs from prefsfile.a: there,
+  0x20003 and 0x20005 run the routines without the calibration table.
