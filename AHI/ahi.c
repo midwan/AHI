@@ -20,6 +20,7 @@
 #include <config.h>
 
 #include <devices/ahi.h>
+#include <intuition/screens.h>
 #include <workbench/startup.h>
 #include <workbench/workbench.h>
 #include <proto/ahi.h>
@@ -79,7 +80,7 @@ static char annotationBuffer[128];
 int main(int argc, char **argv) {
   struct RDArgs *rdargs = NULL;
   int i;
-  char pubscreen[32];
+  char pubscreen[MAXPUBSCREENNAME + 1];
 
   FromWorkbench = (argc == 0);
 
@@ -121,8 +122,7 @@ int main(int argc, char **argv) {
         s = (char *) FindToolType(toolarray,"PUBSCREEN");
 
         if (s != NULL) {
-          //        strlcpy(pubscreen, s, sizeof(pubscreen));
-          strcpy(pubscreen, s);
+          strncpy(pubscreen, s, sizeof(pubscreen) - 1);
           pubscreen[sizeof(pubscreen) - 1] = 0;
           args.pubscreen = pubscreen;
         }
